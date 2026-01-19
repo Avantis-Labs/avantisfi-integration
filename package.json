@@ -1,0 +1,58 @@
+{
+  "name": "@avantis/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for integrating with the Avantis trading platform - gasless transactions via Gelato and EOA support",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "avantis",
+    "trading",
+    "perpetuals",
+    "defi",
+    "gelato",
+    "gasless",
+    "base",
+    "ethereum"
+  ],
+  "author": "Avantis",
+  "license": "MIT",
+  "dependencies": {
+    "viem": "^2.39.3",
+    "@gelatocloud/gasless": "^0.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "tsup": "^8.3.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/avantis/sdk"
+  }
+}

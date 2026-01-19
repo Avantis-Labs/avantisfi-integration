@@ -1,0 +1,18 @@
+# Source files (we only publish dist)
+src/
+tsconfig.json
+tsup.config.ts
+
+# Dev files
+.gitignore
+.env*
+*.log
+
+# IDE
+.idea/
+.vscode/
+
+# Tests
+__tests__/
+*.test.ts
+coverage/
