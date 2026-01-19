@@ -3,24 +3,40 @@ import {
   createWalletClient,
   http,
   type Abi,
-  type Address,
   type Hash,
   type Hex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { base } from 'viem/chains';
-import { sendTransactionSync, sponsored, StatusCode } from '@gelatocloud/gasless';
+import { sendTransactionSync, sponsored, StatusCode, toGelatoSmartAccount } from '@gelatocloud/gasless';
 import type {
   AvantisConfig,
   TransactionRequest,
   TransactionResult,
   TransactionMode,
-  AvantisErrorCode,
-} from './types.js';
-import { AvantisError } from './types.js';
+} from './types';
+import { AvantisError, AvantisErrorCode } from './types';
+import { Attribution } from 'ox/erc8021';
 
-/** Gelato relayer endpoint for Base */
-const GELATO_RELAYER_URL = 'https://api.gelato.digital';
+const AVANTIS_BUILDER_CODE = 'bc_scxiima9';
+
+/**
+ * Gets the data suffix for Avantis builder code using the ox library
+ * This uses ERC-8021 compliant encoding via the Attribution utility
+ * @returns Hex-encoded data suffix ready to append to transaction calldata
+ */
+export function getBuilderCode(): Hex {
+  if (!AVANTIS_BUILDER_CODE) {
+    throw new Error('NEXT_PUBLIC_AVANTIS_BUILDER_CODE environment variable is not set');
+  }
+
+  return Attribution.toDataSuffix({
+    codes: [AVANTIS_BUILDER_CODE],
+  }) as Hex;
+}
+
+
+
 
 /**
  * Encode nonce for Gelato transactions
@@ -30,6 +46,9 @@ const GELATO_RELAYER_URL = 'https://api.gelato.digital';
 export function encodeNonce(key: bigint, seq: bigint): bigint {
   return (key << 64n) | seq;
 }
+
+const builderCode = getBuilderCode();
+
 
 /**
  * Determine the transaction mode based on config
@@ -55,57 +74,69 @@ async function executeGelatoTransaction(
     );
   }
 
-  const { walletClient } = config.gelato;
-  const { address, abi, functionName, args, value } = request;
+  const { privateKeyAccount } = config.gelato;
+  const { address, abi, functionName, args} = request;
 
-  // Get the account address
-  const addresses = await walletClient.getAddresses();
-  const accountAddress = addresses[0];
-  if (!accountAddress) {
-    throw new AvantisError(
-      AvantisErrorCode.GELATO_NOT_CONFIGURED,
-      'No account address found in wallet client'
-    );
-  }
+  const client = createWalletClient({
+    account: privateKeyAccount,
+    chain: base,
+    transport: http(config.rpcUrl),
+  });
+  
+  const gelatoAccount = toGelatoSmartAccount({
+    client,
+    owner: privateKeyAccount,
+  });
 
+  
+  const deployed = await gelatoAccount.isDeployed();
+  
   // Encode function call data
   const calldata = encodeFunctionData({
-    abi: abi as Abi,
+    abi: abi,
     functionName,
-    args: args as readonly unknown[],
+    args: args,
   });
+
 
   // Prepare call with optional value
   const calls = [
     {
       to: address,
       data: calldata,
-      value: value ?? 0n,
+      value: BigInt(0),
     },
   ];
+  
+  const authorizationList = deployed
+  ? undefined
+  : await gelatoAccount.signAuthorization();
+  
+  const data = await gelatoAccount.encodeCallData({
+    calls,
+    nonce: encodeNonce(BigInt(Date.now()), 0n),
+  });
+  
+  
+  const dataWithSuffix = (data + builderCode.slice(2)) as Hex;
 
-  // Create nonce using timestamp
-  const nonce = encodeNonce(BigInt(Date.now()), 0n);
 
-  // For Gelato, we need to use their account abstraction
-  // This requires the wallet to be set up as a Gelato smart account
-  // For now, we'll use the simple sponsored transaction flow
-
-  // Add builder code suffix if provided
-  let finalCalldata = calldata;
-  if (config.builderCode && config.builderCode !== '0x') {
-    finalCalldata = (calldata + config.builderCode.slice(2)) as Hex;
-  }
-
-  // Create the HTTP transport for Gelato relayer
-  const relayerTransport = http(GELATO_RELAYER_URL);
+  
+  const relayerHttpTransport = http(`https://api.gelato.cloud/rpc`, {
+    fetchOptions: {
+      headers: {
+        'X-API-Key': config.gelato.apiKey,
+      },
+    },
+  })({});
+  
 
   try {
-    const result = await sendTransactionSync(relayerTransport, {
-      chainId: config.chainId,
-      data: finalCalldata,
-      to: address,
-      value: value ?? 0n,
+    const result = await sendTransactionSync(relayerHttpTransport, {
+      authorizationList: authorizationList ? [authorizationList] : undefined,
+      chainId: gelatoAccount.chain.id,
+      data: dataWithSuffix,
+      to: gelatoAccount.address,
       payment: sponsored(),
     });
 
@@ -173,11 +204,6 @@ async function executeEOATransaction(
     functionName,
     args: args as readonly unknown[],
   });
-
-  // Add builder code suffix if provided
-  if (config.builderCode && config.builderCode !== '0x') {
-    calldata = (calldata + config.builderCode.slice(2)) as Hex;
-  }
 
   try {
     // Estimate gas

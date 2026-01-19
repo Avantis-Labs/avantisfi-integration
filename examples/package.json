@@ -1,0 +1,21 @@
+{
+  "name": "avantis-sdk-examples",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Examples for using the Avantis SDK",
+  "scripts": {
+    "basic": "npx ts-node basic-trade.ts",
+    "gelato": "npx ts-node gelato-gasless.ts",
+    "limits": "npx ts-node limit-orders.ts",
+    "manage": "npx ts-node manage-positions.ts"
+  },
+  "dependencies": {
+    "@avantis/sdk": "file:..",
+    "viem": "^2.39.3",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.0"
+  }
+}

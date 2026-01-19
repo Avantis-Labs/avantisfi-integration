@@ -1,4 +1,4 @@
-import type { Abi, Address, Hash, Hex, PublicClient, WalletClient } from 'viem';
+import type { Abi, Address, Hash, Hex, PrivateKeyAccount, PublicClient } from 'viem';
 
 // ============================================================================
 // Configuration Types
@@ -19,7 +19,7 @@ export interface GelatoConfig {
   /** Gelato API key for sponsored transactions */
   apiKey: string;
   /** Viem wallet client for signing */
-  walletClient: WalletClient;
+  privateKeyAccount: PrivateKeyAccount;
 }
 
 /**
@@ -57,8 +57,6 @@ export interface AvantisConfig {
   gelato?: GelatoConfig;
   /** EOA config for direct transactions (optional) */
   eoa?: EOAConfig;
-  /** Builder code suffix for transaction tracking */
-  builderCode?: Hex;
 }
 
 /**
@@ -95,8 +93,8 @@ export enum TradeType {
  * Trade side
  */
 export enum TradeSide {
-  SHORT = false,
-  LONG = true,
+  SHORT = 0,
+  LONG = 1,
 }
 
 /**
@@ -223,6 +221,7 @@ export enum AvantisErrorCode {
   GELATO_RELAY_FAILED = 'GELATO_RELAY_FAILED',
   INSUFFICIENT_BALANCE = 'INSUFFICIENT_BALANCE',
   INVALID_PARAMS = 'INVALID_PARAMS',
+  WALLET_CLIENT_NOT_CONFIGURED = 'WALLET_CLIENT_NOT_CONFIGURED',
 }
 
 /**

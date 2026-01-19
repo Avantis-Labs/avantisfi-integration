@@ -1,6 +1,6 @@
 import { createPublicClient, http } from 'viem';
 import { base } from 'viem/chains';
-import type { Hex } from 'viem';
+import type { PublicClient } from 'viem';
 import type {
   AvantisConfig,
   CreateConfigOptions,
@@ -44,9 +44,10 @@ export const BASE_CHAIN_ID = 8453;
  * ```
  */
 export function createConfig(options: CreateConfigOptions): AvantisConfig {
-  const { rpcUrl, contracts: customContracts, gelato, eoa, builderCode } = options;
+  const { rpcUrl, contracts: customContracts, gelato, eoa } = options;
 
   // Validate that at least one wallet method is configured
+  console.log("here")
   if (!gelato && !eoa) {
     throw {
       name: 'AvantisError',
@@ -54,6 +55,7 @@ export function createConfig(options: CreateConfigOptions): AvantisConfig {
       message: 'Either gelato or eoa configuration must be provided',
     } as AvantisError;
   }
+  console.log("here2")
 
   // Create public client for reading blockchain state
   const publicClient = createPublicClient({
@@ -69,12 +71,11 @@ export function createConfig(options: CreateConfigOptions): AvantisConfig {
 
   return {
     rpcUrl,
-    publicClient,
+    publicClient: publicClient as PublicClient,
     chainId: BASE_CHAIN_ID,
     contracts,
     gelato,
     eoa,
-    builderCode: builderCode ?? ('0x' as Hex),
   };
 }
 
@@ -83,9 +84,9 @@ export function createConfig(options: CreateConfigOptions): AvantisConfig {
  * Returns the address that will be used for transactions
  */
 export async function getTraderAddress(config: AvantisConfig): Promise<`0x${string}`> {
-  if (config.gelato?.walletClient) {
-    const addresses = await config.gelato.walletClient.getAddresses();
-    const address = addresses[0];
+  console.log({config})
+  if (config.gelato?.privateKeyAccount) {
+    const address = await config.gelato.privateKeyAccount.address;
     if (!address) {
       throw {
         name: 'AvantisError',
@@ -102,6 +103,7 @@ export async function getTraderAddress(config: AvantisConfig): Promise<`0x${stri
     const account = privateKeyToAccount(config.eoa.privateKey);
     return account.address;
   }
+  
 
   throw {
     name: 'AvantisError',
